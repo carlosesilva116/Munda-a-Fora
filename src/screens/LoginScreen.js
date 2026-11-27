@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { View, Text, TextInput, Pressable, Image, ScrollView, KeyboardAvoidingView, Platform, Alert } from "react-native";
+import { View, Text, TextInput, Pressable, Image, ImageBackground, ScrollView, KeyboardAvoidingView, Platform, Alert } from "react-native";
 import { Icon } from "../components/UI";
 import { BLUE, NAVY, MUTED, styles } from "./AuthStyles";
 
@@ -31,10 +31,14 @@ export default function LoginScreen({ onLogin, onGoToRegister }) {
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: "white" }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1 }}>
-        <View style={styles.hero}>
+        <ImageBackground
+          source={require("../../assets/world-map-background.png")}
+          resizeMode="cover"
+          style={styles.hero}
+        >
           <Image source={require("../../assets/logo.png")} resizeMode="contain" style={{ width: 230, height: 220 }} />
           <Text style={styles.slogan}>CONEXÕES QUE TE LEVAM MAIS LONGE</Text>
-        </View>
+        </ImageBackground>
         <View style={[styles.body, styles.loginBody]}>
           <Text style={[styles.title, { textAlign: "center" }]}>Bem-vindo de volta!</Text>
           <Text style={[styles.subtitle, { textAlign: "center", marginBottom: 28 }]}>Entre para conhecer destinos{"\n"}e conversar com residentes.</Text>

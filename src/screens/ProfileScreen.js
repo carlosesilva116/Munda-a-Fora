@@ -11,13 +11,53 @@ import {
 } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { Icon } from "../components/UI";
+import { countries } from "../data/countries";
 import {
   Avatar,
   Flag,
   countryName,
-  residenceCountries,
   ui,
 } from "../components/ProfileUI";
+
+const countryCodes = { usa: "US", portugal: "PT", paraguay: "PY", uk: "GB", japan: "JP" };
+const destinations = countries.map(({ id, name }) => ({ code: countryCodes[id], name }));
+const residenceOptions = [{ code: "BR", name: "Brasil" }, ...destinations];
+const profileTypes = [
+  { value: "Planejando a mudança", label: "Quero morar fora" },
+  { value: "Residente no exterior", label: "Já moro no exterior" },
+];
+
+const suggestedCities = {
+  BR: ["Aracaju", "Belém", "Belo Horizonte", "Boa Vista", "Brasília", "Campo Grande", "Cuiabá", "Curitiba", "Florianópolis", "Fortaleza", "Goiânia", "João Pessoa", "Macapá", "Maceió", "Manaus", "Natal", "Palmas", "Porto Alegre", "Porto Velho", "Recife", "Rio Branco", "Rio de Janeiro", "Salvador", "São Luís", "São Paulo", "Teresina", "Vitória"],
+  US: ["Boston", "Chicago", "Houston", "Los Angeles", "Miami", "Nova York", "Orlando", "San Francisco", "Washington, D.C."],
+  PT: ["Aveiro", "Braga", "Coimbra", "Faro", "Funchal", "Lisboa", "Porto", "Setúbal", "Vila Nova de Gaia"],
+  PY: ["Assunção", "Ciudad del Este", "Encarnación", "Fernando de la Mora", "Luque", "Pedro Juan Caballero", "San Lorenzo"],
+  GB: ["Belfast", "Birmingham", "Bristol", "Cardiff", "Edimburgo", "Glasgow", "Liverpool", "Londres", "Manchester"],
+  JP: ["Fukuoka", "Hamamatsu", "Hiroshima", "Kobe", "Nagoya", "Osaka", "Quioto", "Sapporo", "Tóquio", "Yokohama"],
+};
+
+const choiceStyle = [ui.input, { flexDirection: "row", alignItems: "center", gap: 10 }];
+
+function LocationChoice({ label, value, placeholder, disabled, open, toggle, children }) {
+  return (
+    <View>
+      <Text style={ui.label}>{label}</Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityState={{ expanded: open, disabled }}
+        disabled={disabled}
+        onPress={toggle}
+        style={choiceStyle}
+      >
+        <Text style={[ui.body, { flex: 1 }]}>{value || placeholder}</Text>
+        <Icon name={open ? "chevron-up" : "chevron-down"} size={18} />
+      </Pressable>
+      {open && children}
+    </View>
+  );
+}
+
 
 export default function ProfileScreen({
   profile,
@@ -29,22 +69,32 @@ export default function ProfileScreen({
   const [saving, setSaving] = useState(false);
   const [picking, setPicking] = useState(false);
   const [error, setError] = useState("");
-  const [countrySearch, setCountrySearch] = useState("");
-  const [choosingCountry, setChoosingCountry] = useState(false);
-
+  const [openPicker, setOpenPicker] = useState("");
   const current = editing ? draft : profile;
+  const cities = suggestedCities[draft.residenceCountry] || [];
 
-  const visibleCountries = residenceCountries.filter((item) =>
-    item.name
-      .toLocaleLowerCase("pt-BR")
-      .includes(countrySearch.toLocaleLowerCase("pt-BR"))
-  );
+  function togglePicker(picker) {
+    setOpenPicker((old) => old === picker ? "" : picker);
+  }
+
+  function selectResidence(code) {
+    setDraft((old) => ({
+      ...old,
+      residenceCountry: code,
+      location: old.residenceCountry === code ? old.location : "",
+    }));
+    setOpenPicker("");
+  }
+
+  function selectCity(city) {
+    change("location", city);
+    setOpenPicker("");
+  }
 
   function startEditing() {
     setDraft({ ...profile });
     setError("");
-    setCountrySearch("");
-    setChoosingCountry(false);
+    setOpenPicker("");
     setEditing(true);
   }
 
@@ -108,16 +158,6 @@ export default function ProfileScreen({
       return;
     }
 
-    if (
-      draft.residenceCountry &&
-      !residenceCountries.some(
-        (item) => item.code === draft.residenceCountry
-      )
-    ) {
-      setError("Selecione um país válido.");
-      return;
-    }
-
     setSaving(true);
     setError("");
 
@@ -129,7 +169,7 @@ export default function ProfileScreen({
       });
 
       setEditing(false);
-      setChoosingCountry(false);
+      setOpenPicker("");
     } catch {
       setError(
         "Não foi possível salvar. Suas alterações continuam aqui para tentar novamente."
@@ -142,7 +182,7 @@ export default function ProfileScreen({
   function cancel() {
     setDraft({ ...profile });
     setError("");
-    setChoosingCountry(false);
+    setOpenPicker("");
     setEditing(false);
   }
 
@@ -215,7 +255,7 @@ export default function ProfileScreen({
           </Text>
 
           <Text style={[ui.muted, { marginTop: 4 }]}>
-            {profile.kind}
+            {profileTypes.find(({ value }) => value === current.kind)?.label || current.kind}
           </Text>
 
           <View style={ui.location}>
@@ -304,92 +344,96 @@ export default function ProfileScreen({
               maxLength={120}
             />
 
-            <Text style={ui.label}>
-              País onde moro
-            </Text>
-
-            <Pressable
-              accessibilityRole="button"
+            <LocationChoice
+              label="Tipo de perfil"
+              value={profileTypes.find(({ value }) => value === draft.kind)?.label || draft.kind}
+              placeholder="Escolha seu tipo de perfil"
               disabled={saving}
-              onPress={() =>
-                setChoosingCountry((old) => !old)
-              }
-              style={[
-                ui.input,
-                {
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 10,
-                },
-              ]}
+              open={openPicker === "profileType"}
+              toggle={() => togglePicker("profileType")}
             >
-              <Flag
-                code={draft.residenceCountry}
-                size={20}
-              />
-
-              <Text
-                style={{
-                  flex: 1,
-                  color: "#102653",
-                }}
-              >
-                {countryName(draft.residenceCountry) ||
-                  "Selecione seu país"}
-              </Text>
-
-              <Icon name="chevron-down" size={18} />
-            </Pressable>
-
-            {choosingCountry && (
-              <View style={{ marginTop: 10 }}>
-                <TextInput
-                  accessibilityLabel="Buscar país"
-                  placeholder="Buscar país..."
-                  style={ui.input}
-                  value={countrySearch}
-                  onChangeText={setCountrySearch}
-                />
-
-                <ScrollView
-                  style={{ maxHeight: 210 }}
-                  nestedScrollEnabled
-                  keyboardShouldPersistTaps="handled"
+              {profileTypes.map(({ value, label }) => (
+                <Pressable
+                  key={value}
+                  accessibilityRole="button"
+                  disabled={saving}
+                  style={ui.detail}
+                  onPress={() => {
+                    change("kind", value);
+                    setOpenPicker("");
+                  }}
                 >
-                  {visibleCountries.map((item) => (
-                    <Pressable
-                      key={item.code}
-                      onPress={() => {
-                        change("residenceCountry", item.code);
-                        setChoosingCountry(false);
-                        setCountrySearch("");
-                      }}
-                      style={ui.detail}
-                    >
-                      <Flag code={item.code} size={20} />
+                  <Text style={ui.body}>{label}</Text>
+                </Pressable>
+              ))}
+            </LocationChoice>
 
-                      <Text style={ui.body}>
-                        {item.name}
-                      </Text>
-                    </Pressable>
-                  ))}
+            <LocationChoice
+              label="País onde moro"
+              value={countryName(draft.residenceCountry)}
+              placeholder="Selecione seu país"
+              disabled={saving}
+              open={openPicker === "residence"}
+              toggle={() => togglePicker("residence")}
+            >
+              {residenceOptions.map(({ code, name }) => (
+                <Pressable key={code} accessibilityRole="button" disabled={saving} onPress={() => selectResidence(code)} style={ui.detail}>
+                  <Flag code={code} size={20} />
+                  <Text style={ui.body}>{name}</Text>
+                </Pressable>
+              ))}
+              <Pressable accessibilityRole="button" disabled={saving} onPress={() => selectResidence("")} style={ui.detail}>
+                <Text style={ui.body}>Prefiro não informar o país</Text>
+              </Pressable>
+            </LocationChoice>
 
-                  {!visibleCountries.length && (
-                    <Text style={ui.body}>
-                      Nenhum país encontrado.
-                    </Text>
-                  )}
-                </ScrollView>
-              </View>
-            )}
+            <LocationChoice
+              label="Cidade onde moro"
+              value={draft.location}
+              placeholder={draft.residenceCountry ? "Selecione sua cidade" : "Escolha primeiro o país"}
+              disabled={saving || !draft.residenceCountry}
+              open={openPicker === "city"}
+              toggle={() => togglePicker("city")}
+            >
+              {cities.map((city) => (
+                <Pressable key={city} accessibilityRole="button" disabled={saving} onPress={() => selectCity(city)} style={ui.detail}>
+                  <Text style={ui.body}>{city}</Text>
+                </Pressable>
+              ))}
+              {!cities.length && <Text style={ui.body}>Selecione um dos países do app para ver as cidades.</Text>}
+              {!!draft.location && (
+                <Pressable accessibilityRole="button" disabled={saving} onPress={() => selectCity("")} style={ui.detail}>
+                  <Text style={ui.body}>Limpar cidade</Text>
+                </Pressable>
+              )}
+            </LocationChoice>
+
+            <LocationChoice
+              label="País de interesse"
+              value={draft.destination}
+              placeholder="Selecione seu destino"
+              disabled={saving}
+              open={openPicker === "destination"}
+              toggle={() => togglePicker("destination")}
+            >
+              {[...destinations, { code: "", name: "" }].map(({ code, name }) => (
+                <Pressable
+                  key={code}
+                  accessibilityRole="button"
+                  disabled={saving}
+                  style={ui.detail}
+                  onPress={() => {
+                    change("destination", name);
+                    setOpenPicker("");
+                  }}
+                >
+                  <Flag code={code} size={20} />
+                  <Text style={ui.body}>{name || "Prefiro não informar um destino"}</Text>
+                </Pressable>
+              ))}
+            </LocationChoice>
 
             {[
-              ["Cidade", "location", "Ex.: Lisboa"],
-              [
-                "País de interesse",
-                "destination",
-                "Ex.: Portugal",
-              ],
               [
                 "Idiomas",
                 "languages",

@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { View, Text, TextInput, Pressable, ScrollView, Linking, Alert } from "react-native";
-import { Icon, Brand } from "../components/UI";
+import { Icon } from "../components/UI";
 import { colors, s } from "../styles/theme";
 
 const categories = ["Todos", "Educação", "Moradia", "Trabalho", "Imigração", "Saúde", "Outros"];
@@ -15,7 +15,6 @@ export default function ProjectsScreen({ projects = [], onApply }) {
   }), [projects, query, category]);
 
   return <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={[s.page, { paddingTop: 24 }]}>
-    <Brand />
     <Text style={s.title}>Projetos e oportunidades</Text>
     <Text style={s.subtitle}>Conheça os projetos publicados por empresas e confira os detalhes, requisitos e formas de contato.</Text>
     <View style={{ flexDirection: "row", alignItems: "center", backgroundColor: "white", borderWidth: 1, borderColor: colors.line, borderRadius: 14, paddingHorizontal: 12, marginBottom: 14 }}>

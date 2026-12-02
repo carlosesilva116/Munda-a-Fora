@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { View, Text, ScrollView, Pressable } from "react-native";
 import { countries } from "../data/countries";
-import { Brand, Button } from "../components/UI";
+import { Button } from "../components/UI";
 import { s, colors } from "../styles/theme";
 export default function CompareScreen({ openCountry }) {
   const [left, setLeft] = useState("portugal");
@@ -32,7 +32,6 @@ export default function CompareScreen({ openCountry }) {
   }
   return (
     <ScrollView contentContainerStyle={s.page}>
-      <Brand />
       <Text style={s.title}>Compare destinos</Text>
       <Text style={s.subtitle}>
         Selecione dois países para consultar informações lado a lado.

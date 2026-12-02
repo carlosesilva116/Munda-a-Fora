@@ -10,11 +10,8 @@ import {
   StyleSheet,
 } from "react-native";
 import { Icon } from "../components/UI";
-import {
-  Avatar,
-  Flag,
-  countryName,
-} from "../components/ProfileUI";
+import { colors } from "../styles/theme";
+import { Avatar } from "../components/ProfileUI";
 
 function messageTime(value) {
   if (!value) return "";
@@ -29,6 +26,17 @@ function messageTime(value) {
   });
 }
 
+function messageDate(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleDateString("pt-BR", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+}
+
 export default function ChatScreen({
   resident,
   messages = [],
@@ -40,7 +48,6 @@ export default function ChatScreen({
   const [error, setError] = useState("");
   const scroll = useRef(null);
 
-  const currentCountry = countryName(resident?.residenceCountry);
   const city = resident?.city || resident?.location;
 
   async function submit() {
@@ -79,27 +86,20 @@ export default function ChatScreen({
         <Avatar
           uri={resident?.avatarUrl}
           name={resident?.name || ""}
-          size={55}
+          size={44}
         />
 
         <View style={{ flex: 1 }}>
-          <View style={st.nameRow}>
-            <Text style={st.name}>
-              {resident?.name || "Conversa"}
-              {currentCountry ? ` · ${currentCountry}` : ""}
-            </Text>
-
-            <Flag
-              code={resident?.residenceCountry}
-              size={21}
-            />
-          </View>
-
-          <Text style={st.subtitle}>
-            {city
-              ? `Residente em ${city}`
-              : "Cidade não informada"}
+          <Text accessibilityRole="header" style={st.name} numberOfLines={1}>
+            {resident?.name || "Conversa"}
           </Text>
+
+          {!!city && (
+            <View style={st.location}>
+              <Icon name="location-outline" size={14} />
+              <Text style={st.subtitle} numberOfLines={1}>{city}</Text>
+            </View>
+          )}
         </View>
       </View>
 
@@ -112,85 +112,46 @@ export default function ChatScreen({
           scroll.current?.scrollToEnd({ animated: true })
         }
       >
-        <View style={st.divider}>
-          <View style={st.line} />
-
-          <Text style={st.dividerText}>
-            MUNDO A FORA
-          </Text>
-
-          <View style={st.line} />
-        </View>
-
         {!messages.length && (
           <View style={st.empty}>
-            <Icon
-              name="chatbubbles-outline"
-              size={42}
-            />
+            <View style={st.emptyIcon}>
+              <Icon name="chatbubbles-outline" size={30} />
+            </View>
 
             <Text style={st.emptyTitle}>
-              Uma conversa pode abrir caminhos
+              Comece a conversa
             </Text>
 
             <Text style={st.emptyText}>
-              Apresente-se e compartilhe suas dúvidas.
+              Apresente-se ou envie uma pergunta.
             </Text>
           </View>
         )}
 
-        {messages.map((message) => {
+        {messages.map((message, index) => {
+          const previous = messages[index - 1];
+          const date = messageDate(message.createdAt);
           const time = messageTime(message.createdAt);
+          const newDate = date !== messageDate(previous?.createdAt);
+          const grouped = previous && !newDate && message.mine === previous.mine;
 
           return (
-            <View
-              key={message.id}
-              style={[
-                st.messageRow,
-                message.mine && st.myMessageRow,
-              ]}
-            >
-              {!message.mine && (
-                <Avatar
-                  uri={resident?.avatarUrl}
-                  name={resident?.name || ""}
-                  size={32}
-                />
+            <React.Fragment key={message.id}>
+              {!!date && newDate && (
+                <Text accessibilityRole="header" style={st.date}>{date}</Text>
               )}
-
-              <View
-                style={[
-                  st.bubble,
-                  message.mine
-                    ? st.myBubble
-                    : st.theirBubble,
-                ]}
-              >
-                <Text
-                  style={[
-                    st.messageText,
-                    message.mine && {
-                      color: "white",
-                    },
-                  ]}
-                >
-                  {message.text}
-                </Text>
-
-                {!!time && (
-                  <Text
-                    style={[
-                      st.time,
-                      message.mine && {
-                        color: "#D5E3FF",
-                      },
-                    ]}
-                  >
-                    {time}
-                  </Text>
+              <View style={[st.messageRow, grouped && st.groupedRow, message.mine && st.myMessageRow]}>
+                {!message.mine && (
+                  <View style={st.messageAvatar}>
+                    {!grouped && <Avatar uri={resident?.avatarUrl} name={resident?.name || ""} size={30} />}
+                  </View>
                 )}
+                <View style={[st.bubble, message.mine ? st.myBubble : st.theirBubble]}>
+                  <Text style={[st.messageText, message.mine && st.myMessageText]}>{message.text}</Text>
+                  {!!time && <Text style={[st.time, message.mine && st.myTime]}>{time}</Text>}
+                </View>
               </View>
-            </View>
+            </React.Fragment>
           );
         })}
       </ScrollView>
@@ -209,7 +170,7 @@ export default function ChatScreen({
           accessibilityLabel="Mensagem"
           style={st.input}
           placeholder="Escreva uma mensagem..."
-          placeholderTextColor="#8794AA"
+          placeholderTextColor={colors.text}
           multiline
           maxLength={5000}
           editable={!sending}
@@ -245,146 +206,31 @@ export default function ChatScreen({
 }
 
 const st = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: "#F5F8FF",
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 20,
-    backgroundColor: "white",
-  },
-  back: {
-    padding: 8,
-    minHeight: 44,
-    justifyContent: "center",
-  },
-  nameRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 7,
-  },
-  name: {
-    color: "#102653",
-    fontSize: 17,
-    fontWeight: "800",
-    flexShrink: 1,
-  },
-  subtitle: {
-    color: "#697993",
-    fontSize: 13,
-    marginTop: 5,
-  },
-  messages: {
-    padding: 16,
-    paddingBottom: 24,
-    flexGrow: 1,
-  },
-  divider: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 15,
-    marginTop: 12,
-    marginBottom: 36,
-  },
-  line: {
-    flex: 1,
-    height: 1,
-    backgroundColor: "#D8E1F0",
-  },
-  dividerText: {
-    color: "#71809B",
-    fontSize: 11,
-    fontWeight: "700",
-    letterSpacing: 1,
-  },
-  messageRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 8,
-    marginBottom: 22,
-  },
-  myMessageRow: {
-    justifyContent: "flex-end",
-  },
-  bubble: {
-    maxWidth: "81%",
-    paddingHorizontal: 16,
-    paddingTop: 14,
-    paddingBottom: 10,
-    borderRadius: 20,
-  },
-  myBubble: {
-    backgroundColor: "#1754D1",
-    borderBottomRightRadius: 5,
-  },
-  theirBubble: {
-    backgroundColor: "#E9EDF5",
-    borderBottomLeftRadius: 5,
-  },
-  messageText: {
-    color: "#14294F",
-    fontSize: 16,
-    lineHeight: 24,
-  },
-  time: {
-    color: "#7B88A0",
-    fontSize: 11,
-    textAlign: "right",
-    marginTop: 5,
-  },
-  composer: {
-    flexDirection: "row",
-    alignItems: "flex-end",
-    gap: 10,
-    padding: 14,
-    backgroundColor: "white",
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: "#DBE3F0",
-  },
-  input: {
-    flex: 1,
-    borderWidth: 1,
-    borderColor: "#D8E0EE",
-    borderRadius: 26,
-    paddingHorizontal: 17,
-    paddingVertical: 13,
-    minHeight: 49,
-    maxHeight: 130,
-    color: "#14294F",
-    fontSize: 15,
-    backgroundColor: "#FAFBFE",
-  },
-  send: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    backgroundColor: "#1754D1",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  error: {
-    color: "#B42318",
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-  },
-  empty: {
-    alignItems: "center",
-    marginTop: 40,
-  },
-  emptyTitle: {
-    textAlign: "center",
-    color: "#102653",
-    fontWeight: "700",
-    fontSize: 17,
-    marginTop: 18,
-  },
-  emptyText: {
-    color: "#73809A",
-    textAlign: "center",
-    marginTop: 10,
-  },
+  screen: { flex: 1, backgroundColor: colors.bg },
+  header: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 14, paddingVertical: 12, backgroundColor: "white", borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
+  back: { width: 44, height: 44, borderRadius: 14, backgroundColor: colors.pale, alignItems: "center", justifyContent: "center" },
+  name: { color: colors.navy, fontSize: 17, fontWeight: "800", flexShrink: 1 },
+  location: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2 },
+  subtitle: { color: colors.text, fontSize: 13, flexShrink: 1 },
+  messages: { width: "100%", maxWidth: 760, alignSelf: "center", padding: 16, paddingBottom: 24, flexGrow: 1 },
+  date: { alignSelf: "center", color: colors.text, backgroundColor: colors.pale, paddingVertical: 5, paddingHorizontal: 12, borderRadius: 20, fontSize: 12, fontWeight: "600", marginTop: 12, marginBottom: 8 },
+  messageRow: { flexDirection: "row", alignItems: "flex-end", gap: 8, marginTop: 12 },
+  groupedRow: { marginTop: 4 },
+  myMessageRow: { justifyContent: "flex-end" },
+  messageAvatar: { width: 30 },
+  bubble: { flexShrink: 1, maxWidth: "82%", paddingHorizontal: 13, paddingTop: 10, paddingBottom: 7, borderRadius: 17, borderWidth: 1 },
+  myBubble: { backgroundColor: "#1647AE", borderColor: "#1647AE", borderBottomRightRadius: 5 },
+  theirBubble: { backgroundColor: "white", borderColor: colors.line, borderBottomLeftRadius: 5 },
+  messageText: { color: colors.navy, fontSize: 15, lineHeight: 22 },
+  myMessageText: { color: "white" },
+  time: { color: colors.text, fontSize: 11, textAlign: "right", marginTop: 3 },
+  myTime: { color: "#E0EBFF" },
+  composer: { flexDirection: "row", alignItems: "flex-end", gap: 10, padding: 12, backgroundColor: "white", borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
+  input: { flex: 1, borderWidth: 1, borderColor: colors.line, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 12, minHeight: 48, maxHeight: 130, color: colors.navy, fontSize: 15, backgroundColor: colors.bg },
+  send: { width: 48, height: 48, borderRadius: 16, backgroundColor: "#1647AE", alignItems: "center", justifyContent: "center" },
+  error: { color: "#B42318", paddingHorizontal: 16, paddingVertical: 8 },
+  empty: { alignItems: "center", marginTop: 40, gap: 9 },
+  emptyIcon: { width: 56, height: 56, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: colors.pale },
+  emptyTitle: { textAlign: "center", color: colors.navy, fontWeight: "700", fontSize: 17 },
+  emptyText: { color: colors.text, textAlign: "center" },
 });

@@ -2,20 +2,14 @@ import React, { useCallback, useEffect, useState } from "react";
 import {
   View,
   Text,
-  TextInput,
   Pressable,
   BackHandler,
   Alert,
-  ScrollView,
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { colors } from "../styles/theme";
 import { Icon } from "../components/UI";
-import {
-  Avatar,
-  Flag,
-  countryName,
-} from "../components/ProfileUI";
+import { Avatar } from "../components/ProfileUI";
 
 import SplashScreen from "../screens/SplashScreen";
 import LoginScreen from "../screens/LoginScreen";
@@ -26,6 +20,7 @@ import CountryScreen from "../screens/CountryScreen";
 import ProjectsScreen from "../screens/ProjectsScreen";
 import ResidentsScreen from "../screens/ResidentsScreen";
 import ChatScreen from "../screens/ChatScreen";
+import ChatListScreen from "../screens/ChatListScreen";
 import ProfileScreen from "../screens/ProfileScreen";
 import HomeEmpresaScreen from "../screens/HomeEmpresaScreen";
 import AddEmpresaProjetoScreen from "../screens/AddEmpresaProjetoScreen";
@@ -772,291 +767,17 @@ export default function AppNavigation() {
     );
   } else if (screen === "chat") {
     content = (
-      <View
-        style={{
-          flex: 1,
-          backgroundColor: "#F5F8FF",
-          padding: 20,
-        }}
-      >
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-            marginBottom: 22,
-          }}
-        >
-          <View>
-            <Text
-              style={{
-                color: "#73809A",
-                fontSize: 10,
-                fontWeight: "700",
-                letterSpacing: 2,
-              }}
-            >
-              SUA COMUNIDADE
-            </Text>
-
-            <Text
-              style={{
-                color: "#102653",
-                fontSize: 28,
-                fontWeight: "800",
-                marginTop: 6,
-              }}
-            >
-              Conversas
-            </Text>
-          </View>
-
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Abrir meu perfil"
-            onPress={() => navigate("perfil")}
-          >
-            <Avatar
-              uri={profile.avatarUrl}
-              name={profile.name}
-              size={48}
-            />
-          </Pressable>
-        </View>
-
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 10,
-            backgroundColor: "white",
-            borderRadius: 15,
-            paddingHorizontal: 14,
-            marginBottom: 16,
-            borderWidth: 1,
-            borderColor: "#E1E8F3",
-          }}
-        >
-          <Icon name="search-outline" size={20} />
-
-          <TextInput
-            accessibilityLabel="Buscar conversas"
-            placeholder="Buscar uma conversa..."
-            placeholderTextColor="#8794AA"
-            value={chatSearch}
-            onChangeText={setChatSearch}
-            style={{
-              flex: 1,
-              paddingVertical: 14,
-              color: "#102653",
-              fontSize: 15,
-            }}
-          />
-        </View>
-
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => findResidents()}
-          style={{
-            backgroundColor: "#1754D1",
-            padding: 18,
-            borderRadius: 17,
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 12,
-            marginBottom: 24,
-          }}
-        >
-          <Icon
-            name="people-outline"
-            color="white"
-            size={26}
-          />
-
-          <View style={{ flex: 1 }}>
-            <Text
-              style={{
-                color: "white",
-                fontWeight: "700",
-                fontSize: 15,
-              }}
-            >
-              Encontre novas conexões
-            </Text>
-
-            <Text
-              style={{
-                color: "#D6E3FF",
-                fontSize: 12,
-                marginTop: 5,
-              }}
-            >
-              Converse com brasileiros pelo mundo
-            </Text>
-          </View>
-
-          <Icon
-            name="arrow-forward"
-            color="white"
-            size={21}
-          />
-        </Pressable>
-
-        <Text
-          style={{
-            color: "#102653",
-            fontSize: 16,
-            fontWeight: "700",
-            marginBottom: 15,
-          }}
-        >
-          Suas conversas · {savedChats.length}
-        </Text>
-
-        {loadingChats && (
-          <Text
-            style={{
-              color: "#73809A",
-              marginBottom: 12,
-            }}
-          >
-            Atualizando conversas...
-          </Text>
-        )}
-
-        <ScrollView
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ paddingBottom: 20 }}
-        >
-          {!filteredChats.length ? (
-            <View
-              style={{
-                backgroundColor: "white",
-                padding: 28,
-                borderRadius: 20,
-                alignItems: "center",
-              }}
-            >
-              <Icon
-                name="chatbubbles-outline"
-                size={40}
-              />
-
-              <Text
-                style={{
-                  color: "#102653",
-                  fontSize: 17,
-                  fontWeight: "700",
-                  marginTop: 16,
-                  textAlign: "center",
-                }}
-              >
-                {chatSearch
-                  ? "Nenhuma conversa encontrada"
-                  : "Sua próxima conexão está aqui"}
-              </Text>
-
-              <Text
-                style={{
-                  color: "#73809A",
-                  lineHeight: 22,
-                  textAlign: "center",
-                  marginTop: 10,
-                }}
-              >
-                {chatSearch
-                  ? "Tente buscar por outro nome."
-                  : "Encontre um residente para começar uma conversa."}
-              </Text>
-            </View>
-          ) : (
-            filteredChats.map((chat) => (
-              <Pressable
-                key={chat.id}
-                accessibilityRole="button"
-                onPress={() => openSavedChat(chat)}
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 12,
-                  backgroundColor: "white",
-                  padding: 16,
-                  borderRadius: 18,
-                  marginBottom: 12,
-                  borderWidth: 1,
-                  borderColor: "#E5EBF5",
-                }}
-              >
-                <Avatar
-                  uri={chat.avatarUrl}
-                  name={chat.displayTitle || chat.title || ""}
-                  size={52}
-                />
-
-                <View style={{ flex: 1 }}>
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      gap: 7,
-                    }}
-                  >
-                    <Text
-                      style={{
-                        color: "#102653",
-                        fontSize: 16,
-                        fontWeight: "700",
-                        flexShrink: 1,
-                      }}
-                    >
-                      {chat.displayTitle ||
-                        chat.title ||
-                        "Conversa"}
-                    </Text>
-
-                    <Flag
-                      code={chat.residenceCountry}
-                      size={19}
-                    />
-                  </View>
-
-                  {!!chat.residenceCountry && (
-                    <Text
-                      style={{
-                        color: "#73809A",
-                        fontSize: 12,
-                        marginTop: 5,
-                      }}
-                    >
-                      {[
-                        chat.city,
-                        countryName(chat.residenceCountry),
-                      ]
-                        .filter(Boolean)
-                        .join(", ")}
-                    </Text>
-                  )}
-
-                  <Text
-                    style={{
-                      color: "#73809A",
-                      fontSize: 12,
-                      marginTop: 5,
-                    }}
-                  >
-                    Toque para continuar a conversa
-                  </Text>
-                </View>
-
-                <Icon
-                  name="chevron-forward"
-                  size={18}
-                />
-              </Pressable>
-            ))
-          )}
-        </ScrollView>
-      </View>
+      <ChatListScreen
+        profile={profile}
+        chats={filteredChats}
+        count={savedChats.length}
+        query={chatSearch}
+        onSearch={setChatSearch}
+        loading={loadingChats}
+        openProfile={() => navigate("perfil")}
+        findResidents={() => findResidents()}
+        openChat={openSavedChat}
+      />
     );
   } else {
     content = (
@@ -1065,6 +786,10 @@ export default function AppNavigation() {
         clearFilter={() => setFilter(null)}
         openChat={openChat}
         residents={savedResidents}
+        destination={profile.destination}
+        userId={userId}
+        loadPlanning={isBackendConfigured ? residentsApi.listPlanning : undefined}
+        openProfile={() => navigate("perfil")}
       />
     );
   }

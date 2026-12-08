@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { View, Text, TextInput, Pressable, ScrollView, Linking, Alert } from "react-native";
-import { Icon, Brand } from "../components/UI";
+import { Icon } from "../components/UI";
 import { colors, s } from "../styles/theme";
 
 const categories = ["Todos", "Educação", "Moradia", "Trabalho", "Imigração", "Saúde", "Outros"];
@@ -15,7 +15,6 @@ export default function ProjectsScreen({ projects = [], onApply }) {
   }), [projects, query, category]);
 
   return <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={[s.page, { paddingTop: 24 }]}>
-    <Brand />
     <Text style={s.title}>Projetos e oportunidades</Text>
     <Text style={s.subtitle}>Conheça os projetos publicados por empresas e confira os detalhes, requisitos e formas de contato.</Text>
     <View style={{ flexDirection: "row", alignItems: "center", backgroundColor: "white", borderWidth: 1, borderColor: colors.line, borderRadius: 14, paddingHorizontal: 12, marginBottom: 14 }}>
@@ -46,10 +45,10 @@ export default function ProjectsScreen({ projects = [], onApply }) {
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}><Icon name="location-outline" color={colors.blue} /><Text style={[s.text, { flex: 1 }]}>{[project.city, project.state, project.country].filter(Boolean).join(", ")}</Text></View>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}><Icon name="people-outline" color={colors.blue} /><Text style={[s.text, { flex: 1 }]}>{project.vacancies} {Number(project.vacancies) === 1 ? "vaga disponível" : "vagas disponíveis"}</Text></View>
       </View>
-      <Text style={[s.section, { fontSize: 17, marginTop: 18, marginBottom: 7 }]}>Descrição do projeto</Text>
+      <Text style={[s.section, { fontSize: 17, marginTop: 18, marginBottom: 7 }]}>Detalhes da oportunidade</Text>
       <Text style={s.text}>{project.description || "A empresa ainda não adicionou uma descrição detalhada."}</Text>
       {!!project.requirements && <><Text style={[s.section, { fontSize: 17, marginTop: 17, marginBottom: 7 }]}>Requisitos e perfil desejado</Text><Text style={s.text}>{project.requirements}</Text></>}
-      {!!project.benefits && <><Text style={[s.section, { fontSize: 17, marginTop: 17, marginBottom: 7 }]}>Benefícios / o que está incluído</Text><Text style={s.text}>{project.benefits}</Text></>}
+      {!!project.benefits && <><Text style={[s.section, { fontSize: 17, marginTop: 17, marginBottom: 7 }]}>{project.service === "Educação" ? "Bolsas e auxílios" : "Benefícios"}</Text><Text style={s.text}>{project.benefits}</Text></>}
       {!!onApply && !!project.id && <Pressable accessibilityRole="button" onPress={() => onApply(project.id)} style={{ alignItems: "center", backgroundColor: colors.blue, borderRadius: 12, padding: 14, marginTop: 14 }}><Text style={{ color: "white", fontWeight: "800" }}>Inscrever-me no projeto</Text></Pressable>}
       {!!project.contact && <Pressable accessibilityRole="button" onPress={() => {
         const value = String(project.contact).trim();

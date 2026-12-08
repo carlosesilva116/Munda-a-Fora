@@ -82,3 +82,9 @@ export const residents = [
     bio: "Gosto de conversar sobre idioma e cultura.",
   },
 ];
+
+
+const countryCodes = { usa: "US", portugal: "PT", paraguay: "PY", uk: "GB", japan: "JP" };
+
+export const destinationOptions = countries.map(({ id, name }) => ({ code: countryCodes[id], name }));
+export const countryOptions = [{ code: "BR", name: "Brasil" }, ...destinationOptions];

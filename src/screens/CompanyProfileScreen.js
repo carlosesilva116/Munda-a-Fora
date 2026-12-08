@@ -1,47 +1,115 @@
 import React, { useState } from "react";
-import { View, Text, TextInput, ScrollView, Pressable } from "react-native";
+import { View, Text, ScrollView } from "react-native";
 import { colors, s } from "../styles/theme";
+import { ui } from "../components/ProfileUI";
+import DeleteProjectButton from "../components/DeleteProjectButton";
+import CountryPicker from "../components/CountryPicker";
+import InputField from "../components/InputField";
 import { Icon, Button } from "../components/UI";
 
-export default function CompanyProfileScreen({ profile, setProfile, onBack }) {
-  const [draft, setDraft] = useState({ ...profile });
-  const [saved, setSaved] = useState(false);
-  const fields = [
-    ["Nome comercial", "companyName", "Nome público da empresa"],
-    ["País de registro", "companyCountry", "País onde está registrada"],
-    ["País de origem", "originCountry", "País onde foi fundada"],
-    ["Identificador empresarial", "companyId", "CNPJ, NIF, EIN ou registro equivalente"],
-    ["Setor de atuação", "industry", "Ex.: educação, moradia, tecnologia"],
-    ["Site oficial", "website", "https://"],
-    ["Descrição da empresa", "companyBio", "Conte um pouco sobre a empresa"],
-  ];
-  function save() {
-    if (!draft.companyName?.trim() || !draft.companyCountry?.trim() || !draft.originCountry?.trim() || !draft.companyId?.trim()) {
-      setSaved(false);
+const fields = [
+  ["companyName", "Nome comercial", "Nome público da empresa", true],
+  ["companyCountry", "País de registro", "", true],
+  ["originCountry", "País de origem", "", true],
+  ["companyId", "Identificador empresarial", "CNPJ, NIF ou registro equivalente", true],
+  ["industry", "Setor de atuação", "Ex.: Tecnologia"],
+  ["website", "Site oficial", "https://"],
+  ["companyBio", "Sobre a empresa", "Descreva sua organização"],
+];
+
+export default function CompanyProfileScreen({ profile, setProfile, onLogout, projects, onDeleteProject }) {
+  const [draft, setDraft] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [feedback, setFeedback] = useState("");
+
+  function change(key, value) {
+    setDraft((old) => ({ ...old, [key]: value }));
+  }
+
+  async function save() {
+    if (saving) return;
+    if (fields.some(([key, , , required]) => required && !draft[key]?.trim())) {
+      setFeedback("Preencha os campos marcados com *.");
       return;
     }
-    setProfile({ ...profile, ...draft, companyName: draft.companyName.trim() });
-    setSaved(true);
+
+    setSaving(true);
+    setFeedback("");
+    try {
+      await setProfile({
+        ...profile,
+        ...Object.fromEntries(fields.map(([key]) => [key, draft[key]?.trim() || ""])),
+      });
+      setDraft(null);
+      setFeedback("Perfil atualizado.");
+    } catch (e) {
+      setFeedback(e.message || "Não foi possível salvar o perfil.");
+    } finally {
+      setSaving(false);
+    }
   }
-  return <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={[s.page, { paddingTop: 28 }]}>
-    <Pressable onPress={onBack} style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 20 }}><Icon name="arrow-back" color={colors.blue} /><Text style={{ color: colors.blue, fontWeight: "700" }}>Voltar à área da empresa</Text></Pressable>
-    <View style={{ backgroundColor: colors.navy, borderRadius: 22, padding: 22, marginBottom: 22 }}>
-      <View style={{ width: 58, height: 58, borderRadius: 18, backgroundColor: "#FFFFFF22", alignItems: "center", justifyContent: "center", marginBottom: 16 }}><Icon name="business-outline" size={30} color="white" /></View>
-      <Text style={{ color: "#B9D5FF", fontWeight: "800", letterSpacing: 1 }}>PERFIL EMPRESARIAL</Text>
-      <Text style={{ color: "white", fontSize: 26, fontWeight: "800", marginTop: 8 }}>{draft.companyName || "Sua empresa"}</Text>
-      <Text style={{ color: "#DCE8F7", marginTop: 8, lineHeight: 21 }}>Apresente sua organização e ajude pessoas a encontrar oportunidades confiáveis.</Text>
-    </View>
-    <Text style={s.title}>Dados da empresa</Text>
-    <Text style={s.subtitle}>Preencha os dados oficiais. O identificador solicitado varia conforme o país de registro.</Text>
-    <View style={s.card}>
-      {fields.map(([label, key, placeholder]) => <View key={key} style={{ marginBottom: 10 }}>
-        <Text style={[s.text, { fontWeight: "700", marginBottom: 7 }]}>{label}{["companyName","companyCountry","originCountry","companyId"].includes(key) ? " *" : ""}</Text>
-        <TextInput accessibilityLabel={label} style={[s.input, { minHeight: key === "companyBio" ? 100 : 48, textAlignVertical: key === "companyBio" ? "top" : "center" }]} value={draft[key] || ""} onChangeText={v => { setDraft({ ...draft, [key]: v }); setSaved(false); }} placeholder={placeholder} placeholderTextColor="#8998AC" multiline={key === "companyBio"} autoCapitalize={key === "companyId" ? "characters" : "sentences"} keyboardType="default" />
-      </View>)}
-      <Text style={{ color: colors.text, fontSize: 12, marginBottom: 14 }}>* Campos obrigatórios. Os dados ficam nesta demonstração local e ainda não são verificados em bases oficiais.</Text>
-      <Button title="Salvar perfil empresarial" onPress={save} />
-      {saved && <Text accessibilityRole="alert" style={{ color: "#16804A", fontWeight: "700", marginTop: 12 }}>Perfil atualizado com sucesso nesta sessão.</Text>}
-      {!saved && (!draft.companyName?.trim() || !draft.companyCountry?.trim() || !draft.originCountry?.trim() || !draft.companyId?.trim()) && <Text style={{ color: colors.text, fontSize: 12, marginTop: 8 }}>Preencha os quatro campos obrigatórios para salvar.</Text>}
-    </View>
-  </ScrollView>;
+
+  return (
+    <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
+      <Text style={ui.brand}>MUNDO A FORA</Text>
+      <Text accessibilityRole="header" style={s.title}>Perfil da empresa</Text>
+
+      <View style={s.card}>
+        <View style={s.row}>
+          <View style={{ padding: 14, borderRadius: 16, backgroundColor: colors.pale }}>
+            <Icon name="business-outline" size={28} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={s.label}>{profile.companyName || profile.name || "Sua empresa"}</Text>
+            {!!profile.industry && <Text style={s.text}>{profile.industry}</Text>}
+          </View>
+        </View>
+        {!draft && (
+          <View style={{ marginTop: 12 }}>
+            <Button title="Editar perfil" onPress={() => { setDraft({ ...profile }); setFeedback(""); }} />
+          </View>
+        )}
+      </View>
+
+      <Text style={s.section}>Dados da empresa</Text>
+      <View style={s.card}>
+        {draft ? (
+          <>
+            {fields.map(([key, label, placeholder, required]) => {
+              const fieldLabel = required ? label + " *" : label;
+              return key === "companyCountry" || key === "originCountry" ? (
+                <CountryPicker key={key} label={fieldLabel} value={draft[key]} disabled={saving}
+                  onChange={(value) => change(key, value)} />
+              ) : (
+                <InputField key={key} label={fieldLabel} value={draft[key] || ""} placeholder={placeholder}
+                  editable={!saving} onChangeText={(value) => change(key, value)} multiline={key === "companyBio"}
+                  autoCapitalize={key === "website" ? "none" : key === "companyId" ? "characters" : "sentences"} />
+              );
+            })}
+            <Button title={saving ? "Salvando…" : "Salvar perfil"} onPress={save} disabled={saving} />
+            <Button title="Cancelar" onPress={() => { setDraft(null); setFeedback(""); }} disabled={saving} outline />
+          </>
+        ) : fields.filter(([key]) => key !== "companyId" && key !== "companyName").map(([key, label]) => (
+          <View key={key} style={{ paddingVertical: 8 }}>
+            <Text style={ui.label}>{label}</Text>
+            <Text style={s.text}>{profile[key] || "Não informado"}</Text>
+          </View>
+        ))}
+        {!!feedback && <Text accessibilityRole="alert" style={s.text}>{feedback}</Text>}
+      </View>
+
+      <Text style={s.section}>Vagas publicadas</Text>
+      {projects.length === 0 && <Text style={s.text}>Nenhuma vaga publicada.</Text>}
+      {projects.map((project) => (
+        <View key={project.id} style={s.card}>
+          <Text style={s.label}>{project.title || project.service}</Text>
+          <Text style={s.text}>{[project.city, project.country].filter(Boolean).join(", ")}</Text>
+          <DeleteProjectButton project={project} onDelete={onDeleteProject} />
+        </View>
+      ))}
+      <View style={{ marginTop: 20 }}>
+        <Button title="Sair da conta" onPress={onLogout} disabled={saving} outline />
+      </View>
+    </ScrollView>
+  );
 }

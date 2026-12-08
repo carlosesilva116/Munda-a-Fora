@@ -1,45 +1,103 @@
-import React from "react";
-import { View, Text, ScrollView, Pressable } from "react-native";
+import React, { useEffect, useState } from "react";
+import { View, Text, ScrollView, Pressable, ActivityIndicator } from "react-native";
 import { countries, residents } from "../data/countries";
 import { s, colors } from "../styles/theme";
-import { Brand, Button, Icon } from "../components/UI";
-export default function ResidentsScreen({ filter, clearFilter, openChat, residents: savedResidents }) {
-  const sourceResidents = savedResidents !== undefined ? savedResidents : residents;
-  const list = sourceResidents.filter((r) => !filter || r.countryId === filter);
+import { Button, Icon } from "../components/UI";
+import { Avatar } from "../components/ProfileUI";
+
+const tabs = [
+  { id: "residents", label: "Residentes" },
+  { id: "planning", label: "Mesmo destino" },
+];
+
+export default function ResidentsScreen({
+  filter, clearFilter, openChat, residents: savedResidents, destination, userId, loadPlanning, openProfile,
+}) {
+  const [tab, setTab] = useState("residents");
+  const [planning, setPlanning] = useState({ status: "idle", people: [] });
+  const planningTab = tab === "planning";
+  const match = (destination || "").trim();
+
+  useEffect(() => {
+    if (!planningTab || !match || !userId || !loadPlanning) return;
+    let cancelled = false;
+    setPlanning({ status: "loading", people: [] });
+    loadPlanning(match, userId).then(
+      (people) => {
+        if (!cancelled) setPlanning({ status: "ready", people });
+      },
+      () => {
+        if (!cancelled) setPlanning({ status: "error", people: [] });
+      }
+    );
+    return () => { cancelled = true; };
+  }, [planningTab, match, userId, loadPlanning]);
+
+  const sourceResidents = savedResidents ?? residents;
+  const list = planningTab
+    ? planning.people
+    : sourceResidents.filter((person) => person.id !== userId && (!filter || person.countryId === filter));
+
   return (
     <ScrollView contentContainerStyle={s.page}>
-      <Brand />
-    
-      
-      {filter && (
+      <Text accessibilityRole="header" style={s.title}>Encontrar pessoas</Text>
+      <View accessibilityRole="tablist" style={[s.row, { flexWrap: "wrap", marginBottom: 16 }]}>
+        {tabs.map(({ id, label }) => (
+          <Pressable
+            key={id}
+            accessibilityRole="tab"
+            accessibilityLabel={label}
+            accessibilityState={{ selected: tab === id }}
+            onPress={() => setTab(id)}
+            style={[s.chip, tab === id && { backgroundColor: colors.blue }]}
+          >
+            <Text style={[s.chipText, tab === id && { color: "white" }]}>{label}</Text>
+          </Pressable>
+        ))}
+      </View>
+
+      {!planningTab && filter && (
         <Button title="Mostrar todos os países" onPress={clearFilter} outline />
       )}
-      {list.length === 0 ? (
+      {planningTab && (
+        <Text style={s.subtitle}>{match ? `Pessoas que planejam ir para ${match}` : "Escolha um país de interesse no seu perfil para encontrar pessoas com o mesmo plano."}</Text>
+      )}
+      {planningTab && !match && <Button title="Abrir meu perfil" onPress={openProfile} outline />}
+      {planningTab && match && planning.status === "loading" && (
+        <ActivityIndicator color={colors.blue} accessibilityLabel="Buscando pessoas" />
+      )}
+      {planningTab && match && planning.status === "error" && (
+        <Text accessibilityRole="alert" style={s.text}>Não foi possível buscar pessoas. Troque de aba e tente novamente.</Text>
+      )}
+      {planningTab && match && planning.status === "idle" && !loadPlanning && (
+        <Text style={s.text}>A busca por pessoas com o mesmo destino precisa de conexão com o serviço do app.</Text>
+      )}
+      {!list.length && (!planningTab || planning.status === "ready") && (
         <View style={s.card}>
-          <Text style={s.label}>Nenhum residente encontrado</Text>
-          <Text style={s.text}>Quando pessoas cadastradas como residentes completarem seus perfis, elas aparecerão aqui.</Text>
+          <Text style={s.label}>{planningTab ? "Ninguém com esse destino por enquanto" : "Nenhum residente encontrado"}</Text>
         </View>
-      ) : list.map((r) => (
-        <View key={r.id} style={s.card}>
+      )}
+      {list.map((person) => (
+        <View key={person.id} style={s.card}>
           <View style={s.row}>
-            <View
-              style={{
-                padding: 14,
-                backgroundColor: colors.pale,
-                borderRadius: 30,
-              }}
-            >
-              <Icon name="person" />
-            </View>
+            {planningTab ? (
+              <Avatar uri={person.avatarUrl} name={person.name} size={44} />
+            ) : (
+              <View style={{ padding: 14, backgroundColor: colors.pale, borderRadius: 30 }}>
+                <Icon name="person" />
+              </View>
+            )}
             <View style={{ flex: 1 }}>
-              <Text style={s.label}>
-                {r.name} • {countries.find((c) => c.id === r.countryId)?.name || r.destination || "Destino não informado"}
+              <Text style={s.label}>{person.name}</Text>
+              <Text style={s.text}>
+                {planningTab
+                  ? `Planeja ir para ${match || person.destination}`
+                  : [person.city, countries.find((country) => country.id === person.countryId)?.name].filter(Boolean).join(", ") || "Localização não informada"}
               </Text>
-              <Text style={s.text}>Residente em {r.city || "Localização não informada"}</Text>
             </View>
           </View>
-          <Text style={[s.text, { marginTop: 12 }]}>{r.bio}</Text>
-          <Button title="Iniciar conversa" onPress={() => openChat(r)} />
+          {!!person.bio && <Text style={[s.text, { marginTop: 12 }]}>{person.bio}</Text>}
+          <Button title="Iniciar conversa" onPress={() => openChat(person)} />
         </View>
       ))}
     </ScrollView>

@@ -2,20 +2,14 @@ import React, { useCallback, useEffect, useState } from "react";
 import {
   View,
   Text,
-  TextInput,
   Pressable,
   BackHandler,
   Alert,
-  ScrollView,
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { colors } from "../styles/theme";
 import { Icon } from "../components/UI";
-import {
-  Avatar,
-  Flag,
-  countryName,
-} from "../components/ProfileUI";
+import { Avatar } from "../components/ProfileUI";
 
 import SplashScreen from "../screens/SplashScreen";
 import LoginScreen from "../screens/LoginScreen";
@@ -26,6 +20,7 @@ import CountryScreen from "../screens/CountryScreen";
 import ProjectsScreen from "../screens/ProjectsScreen";
 import ResidentsScreen from "../screens/ResidentsScreen";
 import ChatScreen from "../screens/ChatScreen";
+import ChatListScreen from "../screens/ChatListScreen";
 import ProfileScreen from "../screens/ProfileScreen";
 import HomeEmpresaScreen from "../screens/HomeEmpresaScreen";
 import AddEmpresaProjetoScreen from "../screens/AddEmpresaProjetoScreen";
@@ -94,6 +89,8 @@ export default function AppNavigation() {
 
   const [busy, setBusy] = useState(false);
   const [userId, setUserId] = useState(null);
+  const isCompany = profile.kind === "Empresa";
+  const homeScreen = isCompany ? "homeEmpresa" : "início";
 
   useEffect(() => {
     if (!isBackendConfigured) return;
@@ -146,13 +143,13 @@ export default function AppNavigation() {
           return true;
         }
 
-        setScreen(screen === "destino" ? "países" : "início");
+        setScreen(screen === "destino" ? "países" : homeScreen);
         return true;
       }
     );
 
     return () => handler.remove();
-  }, [appStage, screen]);
+  }, [appStage, screen, homeScreen]);
 
   // ==========================================
   // CARREGAR DADOS DO USUÁRIO
@@ -220,7 +217,10 @@ export default function AppNavigation() {
   // ==========================================
 
   function navigate(target) {
-    setScreen(target);
+    const nextScreen = target === "início" ? homeScreen
+      : target === "perfil" && isCompany ? "perfilEmpresa"
+      : target;
+    setScreen(nextScreen);
 
     if (target === "chat") {
       setResident(null);
@@ -561,19 +561,6 @@ export default function AppNavigation() {
     );
   }
 
-  async function updateCompanyProfile(next) {
-    try {
-      await updateProfile(next);
-    } catch (e) {
-      Alert.alert(
-        "Perfil não salvo",
-        e.message
-      );
-
-      throw e;
-    }
-  }
-
   async function logout() {
     try {
       if (isBackendConfigured) {
@@ -647,13 +634,11 @@ export default function AppNavigation() {
     ? "chat"
     : screen === "destino"
       ? "países"
-      : screen;
-
-  const isCompany = [
-    "homeEmpresa",
-    "novoProjeto",
-    "perfilEmpresa",
-  ].includes(screen);
+      : screen === "perfilEmpresa"
+        ? "perfil"
+        : ["homeEmpresa", "novoProjeto"].includes(screen)
+          ? "início"
+          : screen;
 
   const filteredChats = savedChats.filter((chat) =>
     (chat.displayTitle || chat.title || "")
@@ -661,15 +646,24 @@ export default function AppNavigation() {
       .includes(chatSearch.toLocaleLowerCase("pt-BR"))
   );
 
+  const ownProjects = companyProjects.filter((project) => project.owner_id === userId);
+
+  async function deleteCompanyProject(id) {
+    if (!ownProjects.some((project) => project.id === id)) {
+      throw new Error("A vaga não pertence à empresa.");
+    }
+    if (isBackendConfigured) await projectsApi.remove(id);
+    setCompanyProjects((old) => old.filter((project) => project.id !== id));
+  }
+
   let content;
 
   if (screen === "homeEmpresa") {
     content = (
       <HomeEmpresaScreen
         companyName={profile.companyName || profile.name}
-        projects={companyProjects.filter(
-          (project) => project.owner_id === userId
-        )}
+        projects={ownProjects}
+        onDeleteProject={deleteCompanyProject}
         onAddProject={() => setScreen("novoProjeto")}
         onEditProfile={() => setScreen("perfilEmpresa")}
         onLogout={logout}
@@ -679,8 +673,10 @@ export default function AppNavigation() {
     content = (
       <CompanyProfileScreen
         profile={profile}
-        setProfile={updateCompanyProfile}
-        onBack={() => setScreen("homeEmpresa")}
+        setProfile={updateProfile}
+        projects={ownProjects}
+        onDeleteProject={deleteCompanyProject}
+        onLogout={logout}
       />
     );
   } else if (screen === "novoProjeto") {
@@ -689,19 +685,12 @@ export default function AppNavigation() {
         companyName={profile.companyName || profile.name}
         onCancel={() => setScreen("homeEmpresa")}
         onSave={async (project) => {
-          try {
-            const saved = isBackendConfigured
-              ? await projectsApi.create(project)
-              : project;
+          const saved = isBackendConfigured
+            ? await projectsApi.create(project)
+            : { ...project, owner_id: userId };
 
-            setCompanyProjects((old) => [saved, ...old]);
-            setScreen("homeEmpresa");
-          } catch (e) {
-            Alert.alert(
-              "Projeto não publicado",
-              e.message
-            );
-          }
+          setCompanyProjects((old) => [saved, ...old]);
+          setScreen((current) => current === "novoProjeto" ? "homeEmpresa" : current);
         }}
       />
     );
@@ -731,7 +720,7 @@ export default function AppNavigation() {
     content = (
       <ProjectsScreen
         projects={companyProjects}
-        onApply={async (id) => {
+        onApply={isCompany ? undefined : async (id) => {
           try {
             await projectsApi.apply(id);
 
@@ -772,291 +761,17 @@ export default function AppNavigation() {
     );
   } else if (screen === "chat") {
     content = (
-      <View
-        style={{
-          flex: 1,
-          backgroundColor: "#F5F8FF",
-          padding: 20,
-        }}
-      >
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-            marginBottom: 22,
-          }}
-        >
-          <View>
-            <Text
-              style={{
-                color: "#73809A",
-                fontSize: 10,
-                fontWeight: "700",
-                letterSpacing: 2,
-              }}
-            >
-              SUA COMUNIDADE
-            </Text>
-
-            <Text
-              style={{
-                color: "#102653",
-                fontSize: 28,
-                fontWeight: "800",
-                marginTop: 6,
-              }}
-            >
-              Conversas
-            </Text>
-          </View>
-
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Abrir meu perfil"
-            onPress={() => navigate("perfil")}
-          >
-            <Avatar
-              uri={profile.avatarUrl}
-              name={profile.name}
-              size={48}
-            />
-          </Pressable>
-        </View>
-
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 10,
-            backgroundColor: "white",
-            borderRadius: 15,
-            paddingHorizontal: 14,
-            marginBottom: 16,
-            borderWidth: 1,
-            borderColor: "#E1E8F3",
-          }}
-        >
-          <Icon name="search-outline" size={20} />
-
-          <TextInput
-            accessibilityLabel="Buscar conversas"
-            placeholder="Buscar uma conversa..."
-            placeholderTextColor="#8794AA"
-            value={chatSearch}
-            onChangeText={setChatSearch}
-            style={{
-              flex: 1,
-              paddingVertical: 14,
-              color: "#102653",
-              fontSize: 15,
-            }}
-          />
-        </View>
-
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => findResidents()}
-          style={{
-            backgroundColor: "#1754D1",
-            padding: 18,
-            borderRadius: 17,
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 12,
-            marginBottom: 24,
-          }}
-        >
-          <Icon
-            name="people-outline"
-            color="white"
-            size={26}
-          />
-
-          <View style={{ flex: 1 }}>
-            <Text
-              style={{
-                color: "white",
-                fontWeight: "700",
-                fontSize: 15,
-              }}
-            >
-              Encontre novas conexões
-            </Text>
-
-            <Text
-              style={{
-                color: "#D6E3FF",
-                fontSize: 12,
-                marginTop: 5,
-              }}
-            >
-              Converse com brasileiros pelo mundo
-            </Text>
-          </View>
-
-          <Icon
-            name="arrow-forward"
-            color="white"
-            size={21}
-          />
-        </Pressable>
-
-        <Text
-          style={{
-            color: "#102653",
-            fontSize: 16,
-            fontWeight: "700",
-            marginBottom: 15,
-          }}
-        >
-          Suas conversas · {savedChats.length}
-        </Text>
-
-        {loadingChats && (
-          <Text
-            style={{
-              color: "#73809A",
-              marginBottom: 12,
-            }}
-          >
-            Atualizando conversas...
-          </Text>
-        )}
-
-        <ScrollView
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ paddingBottom: 20 }}
-        >
-          {!filteredChats.length ? (
-            <View
-              style={{
-                backgroundColor: "white",
-                padding: 28,
-                borderRadius: 20,
-                alignItems: "center",
-              }}
-            >
-              <Icon
-                name="chatbubbles-outline"
-                size={40}
-              />
-
-              <Text
-                style={{
-                  color: "#102653",
-                  fontSize: 17,
-                  fontWeight: "700",
-                  marginTop: 16,
-                  textAlign: "center",
-                }}
-              >
-                {chatSearch
-                  ? "Nenhuma conversa encontrada"
-                  : "Sua próxima conexão está aqui"}
-              </Text>
-
-              <Text
-                style={{
-                  color: "#73809A",
-                  lineHeight: 22,
-                  textAlign: "center",
-                  marginTop: 10,
-                }}
-              >
-                {chatSearch
-                  ? "Tente buscar por outro nome."
-                  : "Encontre um residente para começar uma conversa."}
-              </Text>
-            </View>
-          ) : (
-            filteredChats.map((chat) => (
-              <Pressable
-                key={chat.id}
-                accessibilityRole="button"
-                onPress={() => openSavedChat(chat)}
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 12,
-                  backgroundColor: "white",
-                  padding: 16,
-                  borderRadius: 18,
-                  marginBottom: 12,
-                  borderWidth: 1,
-                  borderColor: "#E5EBF5",
-                }}
-              >
-                <Avatar
-                  uri={chat.avatarUrl}
-                  name={chat.displayTitle || chat.title || ""}
-                  size={52}
-                />
-
-                <View style={{ flex: 1 }}>
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      gap: 7,
-                    }}
-                  >
-                    <Text
-                      style={{
-                        color: "#102653",
-                        fontSize: 16,
-                        fontWeight: "700",
-                        flexShrink: 1,
-                      }}
-                    >
-                      {chat.displayTitle ||
-                        chat.title ||
-                        "Conversa"}
-                    </Text>
-
-                    <Flag
-                      code={chat.residenceCountry}
-                      size={19}
-                    />
-                  </View>
-
-                  {!!chat.residenceCountry && (
-                    <Text
-                      style={{
-                        color: "#73809A",
-                        fontSize: 12,
-                        marginTop: 5,
-                      }}
-                    >
-                      {[
-                        chat.city,
-                        countryName(chat.residenceCountry),
-                      ]
-                        .filter(Boolean)
-                        .join(", ")}
-                    </Text>
-                  )}
-
-                  <Text
-                    style={{
-                      color: "#73809A",
-                      fontSize: 12,
-                      marginTop: 5,
-                    }}
-                  >
-                    Toque para continuar a conversa
-                  </Text>
-                </View>
-
-                <Icon
-                  name="chevron-forward"
-                  size={18}
-                />
-              </Pressable>
-            ))
-          )}
-        </ScrollView>
-      </View>
+      <ChatListScreen
+        profile={profile}
+        chats={filteredChats}
+        count={savedChats.length}
+        query={chatSearch}
+        onSearch={setChatSearch}
+        loading={loadingChats}
+        openProfile={() => navigate("perfil")}
+        findResidents={() => findResidents()}
+        openChat={openSavedChat}
+      />
     );
   } else {
     content = (
@@ -1065,6 +780,10 @@ export default function AppNavigation() {
         clearFilter={() => setFilter(null)}
         openChat={openChat}
         residents={savedResidents}
+        destination={profile.destination}
+        userId={userId}
+        loadPlanning={isBackendConfigured ? residentsApi.listPlanning : undefined}
+        openProfile={() => navigate("perfil")}
       />
     );
   }
@@ -1082,79 +801,77 @@ export default function AppNavigation() {
         {content}
       </View>
 
-      {!isCompany && (
-        <View
-          style={{
-            flexDirection: "row",
-            borderTopWidth: 1,
-            borderColor: "#DFE6F2",
-            backgroundColor: "white",
-            paddingVertical: 10,
-          }}
-        >
-          {tabs.map(([id, icon, label]) => (
-            <Pressable
-              key={id}
-              accessibilityRole="tab"
-              accessibilityState={{
-                selected: active === id,
-              }}
-              accessibilityLabel={label}
-              onPress={() => navigate(id)}
+      <View
+        style={{
+          flexDirection: "row",
+          borderTopWidth: 1,
+          borderColor: "#DFE6F2",
+          backgroundColor: "white",
+          paddingVertical: 10,
+        }}
+      >
+        {tabs.filter(([id]) => !isCompany || id !== "países").map(([id, icon, label]) => (
+          <Pressable
+            key={id}
+            accessibilityRole="tab"
+            accessibilityState={{
+              selected: active === id,
+            }}
+            accessibilityLabel={label}
+            onPress={() => navigate(id)}
+            style={{
+              flex: 1,
+              alignItems: "center",
+              minHeight: 44,
+              justifyContent: "center",
+            }}
+          >
+            {id === "perfil" && profile.avatarUrl ? (
+              <Avatar
+                uri={profile.avatarUrl}
+                name={profile.name}
+                size={26}
+              />
+            ) : (
+              <Icon
+                name={icon}
+                color={
+                  active === id
+                    ? "#1754D1"
+                    : "#65738C"
+                }
+              />
+            )}
+
+            <Text
               style={{
-                flex: 1,
-                alignItems: "center",
-                minHeight: 44,
-                justifyContent: "center",
+                fontSize: 11,
+                marginTop: 4,
+                color:
+                  active === id
+                    ? "#1754D1"
+                    : "#65738C",
+                fontWeight:
+                  active === id ? "700" : "400",
               }}
             >
-              {id === "perfil" && profile.avatarUrl ? (
-                <Avatar
-                  uri={profile.avatarUrl}
-                  name={profile.name}
-                  size={26}
-                />
-              ) : (
-                <Icon
-                  name={icon}
-                  color={
-                    active === id
-                      ? "#1754D1"
-                      : "#65738C"
-                  }
-                />
-              )}
+              {label}
+            </Text>
 
-              <Text
+            {active === id && (
+              <View
                 style={{
-                  fontSize: 11,
-                  marginTop: 4,
-                  color:
-                    active === id
-                      ? "#1754D1"
-                      : "#65738C",
-                  fontWeight:
-                    active === id ? "700" : "400",
+                  height: 3,
+                  width: 25,
+                  borderRadius: 3,
+                  backgroundColor: "#1754D1",
+                  marginTop: 5,
                 }}
-              >
-                {label}
-              </Text>
-
-              {active === id && (
-                <View
-                  style={{
-                    height: 3,
-                    width: 25,
-                    borderRadius: 3,
-                    backgroundColor: "#1754D1",
-                    marginTop: 5,
-                  }}
-                />
-              )}
-            </Pressable>
-          ))}
-        </View>
-      )}
+              />
+            )}
+          </Pressable>
+        ))}
+      </View>
     </View>
   );
 }

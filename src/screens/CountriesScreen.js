@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { View, Text, ScrollView, TextInput, Pressable } from "react-native";
 import { countries } from "../data/countries";
 import { s, colors } from "../styles/theme";
-import { Brand, CountryCard } from "../components/UI";
+import { CountryCard } from "../components/UI";
 export default function CountriesScreen({ openCountry }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("Todos");
@@ -13,7 +13,6 @@ export default function CountriesScreen({ openCountry }) {
   );
   return (
     <ScrollView contentContainerStyle={s.page}>
-      <Brand />
       <Text style={s.title}>Explore os países</Text>
       
       <TextInput

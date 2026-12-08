@@ -303,6 +303,7 @@ export const projectsApi = {
     return {
       ...data,
       id: data.id,
+      companyName: data.company_name,
       createdAt: data.created_at,
       vacancies: String(data.vacancies),
     };
@@ -334,12 +335,14 @@ export const projectsApi = {
   },
 
   async remove(id) {
-    const { error } = await client()
+    const { data, error } = await client()
       .from("projects")
       .delete()
-      .eq("id", id);
+      .eq("id", id)
+      .select("id");
 
     if (error) throw error;
+    if (!data?.length) throw new Error("Vaga indisponível ou sem permissão para excluir.");
   },
 
   async apply(projectId, message = "") {
@@ -688,6 +691,28 @@ export const chatsApi = {
 // ==========================================
 
 export const residentsApi = {
+  async listPlanning(destination, userId) {
+    const { data, error } = await client()
+      .from("profiles")
+      .select("id,name,location,destination,bio,avatar_url,residence_country")
+      .eq("kind", "Planejando a mudança")
+      .ilike("destination", destination)
+      .neq("id", userId)
+      .order("name");
+
+    if (error) throw error;
+
+    return (data || []).map((person) => ({
+      id: person.id,
+      name: person.name,
+      city: person.location || "",
+      destination: person.destination,
+      bio: person.bio || "",
+      avatarUrl: person.avatar_url || "",
+      residenceCountry: person.residence_country || "",
+    }));
+  },
+
   async list() {
     const { data, error } = await client()
       .from("profiles")

@@ -1,9 +1,13 @@
 import { StyleSheet } from "react-native";
 export const colors = {
   blue: "#2864E8",
+  primary: "#2864E8",
+  surface: "#FFFFFF",
   navy: "#142B4A",
   pale: "#EAF1FF",
   text: "#526581",
+  textLight: "#65738C",
+  border: "#E4EAF2",
   bg: "#F4F7FB",
   line: "#E4EAF2",
 };

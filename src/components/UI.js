@@ -16,22 +16,6 @@ export function Button({ title, onPress, outline = false, disabled = false }) {
     />
   );
 }
-export function Brand() {
-  return (
-    <View style={[s.row, { marginBottom: 20 }]}>
-      <Image
-        source={require("../../assets/logo.png")}
-        style={{
-          width: 52,
-          height: 52,
-          borderRadius: 12,
-          backgroundColor: colors.navy,
-        }}
-      />
-      <Text style={s.label}>MUNDO A FORA</Text>
-    </View>
-  );
-}
 export function CountryCard({ country, onPress }) {
   return (
     <Pressable
